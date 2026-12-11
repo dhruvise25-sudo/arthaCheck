@@ -25,6 +25,7 @@ import {
 } from "@/lib/motion-presets";
 
 function offerFromLoan(loan: {
+  advertisedRate?: number | null;
   principal: number | null;
   emi: number | null;
   tenure: number | null;
@@ -36,6 +37,7 @@ function offerFromLoan(loan: {
     emi: loan.emi,
     tenure: loan.tenure,
     deductions: loan.deductions,
+    advertisedRate: loan.advertisedRate,
     foreclosurePenalty: null,
   };
 }

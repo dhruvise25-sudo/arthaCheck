@@ -73,6 +73,7 @@ def survival_for(overrides: dict | None = None) -> object:
 def test_net_disbursal_itemised_vector() -> None:
     vector = vec("net-disbursal-itemised")
     breakdown = DeductionBreakdown(
+        gst_treatment="exclusive",
         processing_fee=vector["inputs"]["breakdown"]["processingFee"],
         bundled_insurance=vector["inputs"]["breakdown"]["bundledInsurance"],
         stamp_duty=vector["inputs"]["breakdown"]["stampDuty"],

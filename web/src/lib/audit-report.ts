@@ -10,7 +10,7 @@
 
 import { RBI_CITATIONS } from "./rbi-citations";
 import { formatINR } from "./math";
-import { gstFor } from "./receipt";
+
 import { derivedComponentLabel, derivedComponents, formatComponentValue } from "./field-review";
 import { FIELD_LABELS, type ReviewFieldName } from "./review-fields";
 import { scrubPii } from "./pii-scrubber";
@@ -156,13 +156,9 @@ export function buildReportFees(fields: ExtractedFields | null): ReportFigure[] 
       state: field.confidence === "high" ? "verified" : "unverified",
     };
   });
-  const processing = fields?.processing_fee.value ?? null;
-  if (processing !== null && Number.isFinite(processing) && processing > 0) {
-    rows.splice(1, 0, {
-      label: "GST (18% of processing fee)",
-      text: money(gstFor(processing)) ?? "—",
-      state: "calculated",
-    });
+  const tax = fields?.deductions.source?.derived_from?.find(item => item.field === "processing_fee_gst");
+  if (tax?.value != null) {
+    rows.splice(1, 0, { label: "GST (18% of processing fee)", text: money(tax.value) ?? "—", state: "calculated" });
   }
   return rows;
 }

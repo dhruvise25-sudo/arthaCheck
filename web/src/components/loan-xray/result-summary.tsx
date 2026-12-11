@@ -10,6 +10,8 @@ function displayPercent(value: number | null): string {
 }
 
 interface KfsDiffSummaryProps {
+  rates?: (number | null | undefined)[];
+  exits?: (number | null)[];
   left: LoanResult;
   right: LoanResult;
   leftLabel?: string;
@@ -43,6 +45,7 @@ function LowerAprBadge() {
  * disagree.
  */
 export function KfsDiffSummary({
+  rates, exits,
   left,
   right,
   leftLabel = "Loan A",
@@ -54,14 +57,16 @@ export function KfsDiffSummary({
     left: leftLabel,
     right: rightLabel,
   });
+  const comparable = left.principal === right.principal && left.tenure === right.tenure;
   const cheaper: "left" | "right" | null =
-    left.totalPayback < right.totalPayback
+    left.totalInterestAndFees < right.totalInterestAndFees
       ? "left"
-      : left.totalPayback > right.totalPayback
+      : left.totalInterestAndFees > right.totalInterestAndFees
         ? "right"
         : null;
-  const cheaperDiff = Math.abs(left.totalPayback - right.totalPayback);
+  const cheaperDiff = Math.abs(left.totalInterestAndFees - right.totalInterestAndFees);
   const verdict =
+    !comparable ? "Different amounts or terms · compare EMI and lifetime cost." :
     cheaper === null || cheaperDiff <= 0
       ? "Both offers cost about the same."
       : `${cheaper === "left" ? leftLabel : rightLabel} is cheaper by ${formatINR(cheaperDiff)}.`;
@@ -79,7 +84,14 @@ export function KfsDiffSummary({
   ) => {
     const isAprWinner = comparison.lowerApr === side;
     const isEmiWinner = lowerEmi === side;
+    const index = side === "left" ? 0 : 1;
+    const rate = rates?.[index];
+    const exit = exits?.[index];
     const rows: { label: string; node: React.ReactNode; mobile: boolean }[] = [
+      { label: "Principal", mobile: true, node: formatINR(value.principal) },
+      { label: "Advertised rate", mobile: true, node: rate == null ? "Unspecified" : rate + "%" },
+      { label: "Borrowing cost", mobile: true, node: formatINR(value.totalInterestAndFees) },
+      { label: "Foreclosure fee", mobile: true, node: exit == null ? "Unspecified" : formatINR(exit) },
       {
         label: "True APR",
         mobile: true,
@@ -107,7 +119,7 @@ export function KfsDiffSummary({
       },
       {
         label: "EMI × months",
-        mobile: false,
+        mobile: true,
         node: (
           <span className={`font-mono tabular-nums ${isEmiWinner ? "text-mint-ink" : "text-ink"}`}>
             {formatINR(value.emi)} × {value.tenure}
@@ -129,7 +141,7 @@ export function KfsDiffSummary({
       { side: "right" as const, value: right, label: rightLabel, tagline: rightTagline },
     ]
   ).map(({ side, value, label, tagline }) => {
-    const winner = cheaper !== null && cheaper === side;
+    const winner = comparable && cheaper !== null && cheaper === side;
     return (
       <section
         key={side}
@@ -179,7 +191,7 @@ export function KfsDiffSummary({
       {splitVerdict && (
         <p className="mt-4 max-w-[680px] text-[12px] leading-[1.6] text-muted-ink" role="note">
           {(comparison.lowerApr === "left" ? leftLabel : rightLabel)} has the lower yearly rate,
-          but {(cheaper === "left" ? leftLabel : rightLabel)} asks for less overall — a longer
+          but {(cheaper === "left" ? leftLabel : rightLabel)} has lower borrowing costs — a longer
           tenure can mean a smaller rate with a bigger total.
         </p>
       )}

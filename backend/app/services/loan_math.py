@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from typing import Literal
 
 from app.services.rounding import GST_RATE, format_percent_1, round_half_up
 
@@ -18,6 +19,8 @@ class DeductionBreakdown:
     bundled_insurance: int = 0
     stamp_duty: int = 0
     other: int = 0
+    gst_treatment: Literal["inclusive", "exclusive", "exempt", "unspecified"] = "unspecified"
+    disclosed_gst: int | None = None
 
 
 @dataclass(frozen=True)
@@ -62,10 +65,17 @@ def gst_for(processing_fee: int) -> int:
 
 
 def net_disbursal(principal: int, breakdown: DeductionBreakdown) -> NetDisbursalResult:
-    """Product §5 formula: P − (F_proc + GST18% + I_bundled + C_other)."""
+    """Product §5 formula: P − (F_proc + additional GST + I_bundled + C_other)."""
     if principal < 0:
         raise ValueError("principal must be non-negative")
-    gst = gst_for(breakdown.processing_fee)
+    gst = 0
+    if breakdown.gst_treatment not in {"inclusive", "exempt"}:
+        if breakdown.disclosed_gst is not None:
+            if breakdown.disclosed_gst < 0:
+                raise ValueError("GST must be non-negative")
+            gst = breakdown.disclosed_gst
+        elif breakdown.gst_treatment == "exclusive":
+            gst = gst_for(breakdown.processing_fee)
     total = (
         breakdown.processing_fee
         + gst

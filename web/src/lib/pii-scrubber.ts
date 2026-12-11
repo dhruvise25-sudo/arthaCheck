@@ -5,6 +5,10 @@ export interface ScrubResult {
 }
 
 const PATTERNS = [
+  { name: "Email", regex: /[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, mask: "[redacted]" },
+  { name: "Address", regex: /\b(?:(?:residential|home|postal|permanent|correspondence)\s+)?address\s*[:=-][^\r\n]+/gi, mask: "[redacted]" },
+  { name: "Identifier", regex: /\b(?:customer|proposal|application|client)[ \t]*(?:id|number|no\.?|#|code)[ \t]*[:=#-]?[ \t]*[\w\/-]+/gi, mask: "[redacted]" },
+
   {
     name: "PAN",
     regex: /\b[A-Z]{5}[0-9]{4}[A-Z]\b/g,

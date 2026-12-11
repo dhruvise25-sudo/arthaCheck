@@ -210,10 +210,18 @@ def create_app() -> FastAPI:
     )
     def confirm_audit(payload: ConfirmRequest) -> AuditResponse:
         """One-tap confirmation releases math; figures come from Python services."""
+        integrity = payload.previous.integrity
+        if integrity and integrity.get("state") == "template":
+            return payload.previous.model_copy(update={"math_ready": False, "finance": None})
+        if integrity:
+            confirmed = {key: getattr(payload.fields, key).value
+                         for key in ("principal", "emi", "tenure", "advertised_rate", "deductions")}
+            integrity = {**integrity, "confirmed": confirmed}
         finance = finance_from_fields(payload.fields, payload.survival, payload.scheme)
         return payload.previous.model_copy(
             update={
                 "fields": payload.fields,
+                "integrity": integrity,
                 "needs_verification": payload.fields.needs_verification,
                 "math_ready": payload.fields.math_ready,
                 "finance": finance,

@@ -4,7 +4,8 @@ import { motion, useReducedMotion } from "motion/react";
 import { RotateCcw } from "lucide-react";
 import { pressMotion } from "@/lib/motion-presets";
 import { Slider } from "@/components/ui/slider";
-import { AnimatedFigure } from "@/components/loan-xray/spring-figure";
+import { AssessmentStatus } from "./assessment-status";
+import type { AffordabilityAssessment } from "@/lib/stress";
 import { formatINR } from "@/lib/math";
 import { EXPENSE_PRESETS, formatSignedINR, type SurvivalResult } from "@/lib/survival";
 import type { ShockMode } from "@/lib/survival";
@@ -27,79 +28,15 @@ interface WhatIfProps {
   onShockModeChange: (mode: ShockMode) => void;
 }
 
-/**
- * Affordability focal point: the money left in a usual month dominates, with
- * Good / Usual / Tough context beside it. Calm wording for shortfalls; full
- * scenarios, sliders, savings and the debt-load meter live in disclosures
- * below. Slider behavior (60fps local mirror, haptics at the boundary) is
- * unchanged.
- */
-export function UsualMonthVerdict({ result, instant = false }: { result: SurvivalResult; instant?: boolean }) {
-  const short = result.realWorldSurplus < 0;
-  const toughShort = !short && result.shockSurplus < 0;
+export function UsualMonthVerdict({ assessment }: { assessment: AffordabilityAssessment }) {
   return (
-    <section
-      aria-labelledby="usual-month-heading"
-      data-testid="usual-month-hero"
-      className="rounded-[20px] bg-surface p-5 shadow-card sm:p-7"
-    >
-      <p className="text-[11px] font-medium tracking-[0.08em] text-muted-ink uppercase sm:text-[12px]">
-        In a usual month
-      </p>
-      <div className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <AnimatedFigure
-          value={result.realWorldSurplus}
-          formatter={formatSignedINR}
-          instant={instant}
-          variant="serif"
-          className={`text-[60px] leading-[1.1] tracking-[-0.02em] sm:text-[84px] ${
-            short ? "text-danger-bright" : "text-ink"
-          }`}
-        />
-        <span className={`text-[14px] font-medium sm:text-[20px] ${short ? "text-danger-bright" : "text-mint-ink"}`}>
-          {short ? "short in a usual month" : "left after the EMI"}
-        </span>
-      </div>
-
-      <div className="mt-[18px] flex gap-3">
-        <div className="min-w-0 flex-1 rounded-[12px] bg-canvas p-3.5">
-          <p className="text-[12px] text-muted-ink">Good</p>
-          <p className={`tabular-figures mt-1 font-mono text-[16px] ${result.plannedSurplus < 0 ? "text-danger-bright" : "text-mint-ink"}`}>
-            {formatSignedINR(result.plannedSurplus)}
-          </p>
-        </div>
-        <div className="hidden min-w-0 flex-1 rounded-[12px] bg-canvas p-3.5 sm:block">
-          <p className="text-[12px] text-muted-ink">Usual</p>
-          <p className={`tabular-figures mt-1 font-mono text-[16px] ${short ? "text-danger-bright" : "text-ink"}`}>
-            {formatSignedINR(result.realWorldSurplus)}
-          </p>
-        </div>
-        <div className="min-w-0 flex-1 rounded-[12px] bg-canvas p-3.5">
-          <p className="text-[12px] text-muted-ink">Tough</p>
-          <p className={`tabular-figures mt-1 font-mono text-[16px] ${result.shockSurplus < 0 ? "text-danger-bright" : "text-ink"}`}>
-            {formatSignedINR(result.shockSurplus)}
-          </p>
-        </div>
-      </div>
-
-      <p className="mt-4 text-[13px] leading-relaxed text-muted-ink" aria-live="polite">
-        {short ? (
-          <>
-            Your usual month already runs {formatSignedINR(result.realWorldSurplus)} short. A
-            smaller EMI or lower upfront costs could make it safer.
-          </>
-        ) : toughShort ? (
-          <>
-            A tough month goes slightly negative. Keep a{" "}
-            {result.shockMode === "pay_drop_10"
-              ? "10% pay dip"
-              : `${formatINR(result.shockBuffer)} emergency`}{" "}
-            buffer.
-          </>
-        ) : (
-          <>A usual month leaves room to breathe. The scenarios below test tougher months.</>
-        )}
-      </p>
+    <section aria-label="In a usual month" data-testid="usual-month-hero"
+      className="space-y-3 rounded-[20px] bg-surface p-5 shadow-card sm:p-7">
+      <p className="text-sm text-muted-ink">In a usual month</p>
+      {assessment.balance !== null && (
+        <p className="font-serif text-5xl tabular-nums">{formatSignedINR(assessment.balance)}</p>
+      )}
+      <AssessmentStatus assessment={assessment} />
     </section>
   );
 }

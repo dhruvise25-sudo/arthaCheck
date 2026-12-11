@@ -4,7 +4,7 @@
  * values from the backend, and itemisation is only a display mapping.
  */
 
-import { gstFor, type DeductionBreakdown } from "./receipt";
+import { type DeductionBreakdown } from "./receipt";
 import type {
   AuditResponse,
   Confidence,
@@ -62,7 +62,8 @@ export function deductionPrefill(
     };
   }
   const [processingFee, bundledInsurance, stampDuty, other] = parts as number[];
-  const specified = processingFee + gstFor(processingFee) + bundledInsurance + stampDuty + other;
+  const additionalGst = fields.deductions.source?.derived_from?.find(item => item.field === "processing_fee_gst")?.value ?? 0;
+  const specified = processingFee + additionalGst + bundledInsurance + stampDuty + other;
   if (specified > total) {
     return {
       breakdown: null,
@@ -71,7 +72,7 @@ export function deductionPrefill(
     };
   }
   return {
-    breakdown: { processingFee, bundledInsurance, stampDuty, other },
+    breakdown: { processingFee, bundledInsurance, stampDuty, other, ...(additionalGst ? { additionalGst } : {}) },
     ambiguous: false,
     reason: null,
   };

@@ -52,7 +52,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
   const gstRow = rows.find((row) => row.key === "gst");
 
   const updateComponent = (key: DeductionKey, value: number | null) => {
-    setBreakdown((current) => ({ ...current, [key]: value ?? 0 }));
+    setBreakdown((current) => ({ ...current, ...(key === "processingFee" ? { additionalGst: 0 } : {}), [key]: value ?? 0 }));
   };
 
   const value = (amount: number, formatter: (amount: number) => string = formatINR) =>
@@ -183,7 +183,7 @@ export function ReceiptCard({ inputs, result, fieldsReady, onEdit, initialBreakd
                 </motion.div>
 
                 <motion.div variants={riseChild(reduceMotion)} className="border-t border-divider">
-                  {gstRow && (
+                  {gstRow && gstRow.amount > 0 && (
                     <div className="flex min-h-[46px] items-center justify-between gap-3 border-b border-divider px-1">
                       <span className="text-[13px] text-muted-ink">{gstRow.label}</span>
                       <span className="tabular-figures text-[14px] font-medium text-ink">

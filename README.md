@@ -199,3 +199,29 @@ operations guides and reference material. Contributor workflow:
 
 Full procedure, secrets handling, rollback and verification:
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+
+## Experimental V2 verification · 11 December 2026
+
+The financial integrity report compares lender disclosures with itemised charges, cash received, regular monthly instalments and total repayment. Extra GST requires evidence. The report uses paise for reconciliation with ₹0.01 tolerance, ₹1 for EMI and repayment, and 0.05 percentage points for nominal APR. APR uses monthly IRR multiplied by twelve. Unknown conventions and unsupported schedules remain inconclusive. Regulatory references require a separate applicability review.
+
+### Offline evaluation
+
+The clean baseline passed 109 Python and 188 web tests. The experimental build passed 121 Python and 191 web tests, lint and the Next.js production build. Six synthetic scenarios passed covering inclusive and exclusive GST, incorrect nominal APR, missing versus zero fees, insurance optionality and irregular repayment.
+
+The named eight-lender benchmark is pending (0/8). The separate local evaluation used the fictional repository sample and four numbered case PDFs through digital extraction and the offline audit service. All five were populated. Principal, EMI, months and advertised rate matched the 20 manually checked values. Blank detection was exercised synthetically only.
+
+| Case | Principal | EMI | Months | Rate | Verified checks |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Repository sample | 100000 | 5000 | 24 | 14% | Floating schedule, no independent APR verdict |
+| 1 | 4500000 | 39472 | 240 | 8.65% | Net proceeds 4305000 |
+| 2 | 100000 | 9002 | 12 | 14.5% | Net proceeds 98230, EMI and total 109794 |
+| 3 | 300000 | 10174 | 36 | 13.5% | Net proceeds 296460 |
+| 4 | 200000 | 23538 | 9 | 14% | Net proceeds 197640, EMI within ₹1 and total 214202 |
+
+Initial errors included four missed tenures, a stacked fee column and two false repayment discrepancies. The final run resolved those cases. No discrepancy sensitivity estimate is available from this small set. The four local files are outside the repository.
+
+### Demo
+
+1. Upload the sample KFS, expand insurance evidence and explain the floating-rate limitation. Use the synthetic nominal APR test for discrepancy detection.
+2. Compare two illustrative ₹100000 loans over 24 months. Enter 12% with ₹4707 EMI and ₹6000 deductions, then 14% with ₹4801 EMI and zero deductions. Borrowing costs are ₹18968 and ₹15224.
+3. Load the Pocket Reality small-business sample. A 10% receipts decline changes a ₹5000 surplus to a ₹5000 deficit with operating costs fixed. The normal additional EMI cap is ₹17500.

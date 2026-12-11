@@ -67,6 +67,7 @@ export interface CheckSession {
 }
 
 export interface OfferDraftValues {
+  advertisedRate?: number | null;
   principal: number | null;
   emi: number | null;
   tenure: number | null;
@@ -179,6 +180,7 @@ export function sanitizeAuditForSession(raw: unknown): AuditResponse | null {
   if (typeof candidate.source_label !== "string") return null;
   return {
     fields: candidate.fields,
+    integrity: candidate.integrity,
     flags: candidate.flags,
     deterministic_checks: candidate.deterministic_checks,
     source_label: candidate.source_label,
@@ -299,6 +301,7 @@ function sanitizeOffer(raw: unknown): OfferDraftValues | null {
     emi: toPositiveOrNull(source.emi),
     tenure: toPositiveOrNull(source.tenure),
     deductions: toNonNegativeOrNull(source.deductions),
+    advertisedRate: toRateOrNull(source.advertisedRate),
     foreclosurePenalty: toNonNegativeOrNull(source.foreclosurePenalty),
   };
 }

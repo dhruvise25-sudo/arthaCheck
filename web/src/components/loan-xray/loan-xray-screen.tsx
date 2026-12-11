@@ -162,9 +162,9 @@ export function LoanXRayScreen() {
           deductions: inputs.deductions,
         },
         survival: {
-          salary: 40_000,
-          expenses: 24_000,
-          existing_emis: 3_000,
+          salary: 0,
+          expenses: 0,
+          existing_emis: 0,
           new_emi: wholeRupeeEmi,
         },
       })
@@ -595,6 +595,9 @@ export function LoanXRayScreen() {
             transition={screenTransition(reduceMotion)}
             className="app-shell pt-5 pb-28 sm:pt-6 xl:pb-12"
           >
+            {auditResponse.integrity?.state === "template" && (
+              <button className="mb-4 min-h-12 underline" onClick={() => setView("entry")}>Choose another document</button>
+            )}
             <FieldReviewWorkspace
               key={reviewVersion}
               audit={auditResponse}
@@ -607,7 +610,7 @@ export function LoanXRayScreen() {
               onOpenCitation={setSelectedCitation}
             />
 
-            <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-hairline pt-6">
+            {auditResponse.integrity?.state !== "template" && <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-hairline pt-6">
               <motion.button
                 type="button"
                 data-testid="toggle-findings"
@@ -622,7 +625,7 @@ export function LoanXRayScreen() {
                   ? "Findings reflect the cited clause text, not your corrections above."
                   : "Check the figures above first. The findings stay here until you need them."}
               </p>
-            </div>
+            </div>}
 
             <AnimatePresence initial={false}>
               {findingsOpen && (

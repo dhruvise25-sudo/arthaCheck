@@ -1,5 +1,8 @@
 "use client";
 
+import { assessAffordability } from "@/lib/stress";
+import { StressPlanner, type PlannerBudget } from "./stress-planner";
+
 import * as React from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
@@ -101,6 +104,13 @@ export function PocketRealityScreen({
     Number.isFinite(initialContext.emi) && initialContext.emi > 0
       ? Math.round(initialContext.emi)
       : DEFAULT_SURVIVAL_INPUTS.newEmi;
+
+  const [business, setBusiness] = React.useState(false);
+  const [plannerBudget, setPlannerBudget] = React.useState<PlannerBudget>({
+    receipts: 0, operating: 0, household: 0, existing: 0, buffer: 0,
+    proposed: newEmi, rate: 12, months: 36,
+  });
+  const assessment = assessAffordability(plannerBudget, { incomeMode: business ? "irregular" : "salaried" });
 
   const financeKey = React.useMemo(
     () =>
@@ -441,6 +451,12 @@ export function PocketRealityScreen({
         initial="initial"
         animate="animate"
       >
+        <StressPlanner emi={newEmi} budget={plannerBudget} setBudget={setPlannerBudget}
+          business={business} setBusiness={setBusiness} assessment={assessment} onApply={(income, costs, existing) => {
+          setSalary(Math.round(income));
+          setExpenses(Math.round(costs));
+          setExistingEmis(Math.round(existing));
+        }} />
         <div className="grid items-start gap-10 lg:grid-cols-[1fr_1.1fr]">
           <motion.div variants={riseChild(reduceMotion)} className="order-2 min-w-0 lg:order-1 lg:col-start-1 lg:row-span-2 lg:row-start-1">
             <div className="hidden lg:block">
@@ -448,7 +464,7 @@ export function PocketRealityScreen({
                 Your month
               </p>
               <h1 className="mt-2 font-serif text-[42px] leading-[1.05] tracking-[-0.02em] text-ink">
-                Will this fit into your life?
+                Explore your monthly budget
               </h1>
             </div>
             <div className="mt-0 lg:mt-[18px]">
@@ -458,9 +474,18 @@ export function PocketRealityScreen({
                 existingEmis={existingEmis}
                 plannedSavings={DEFAULT_SURVIVAL_INPUTS.plannedSavings}
                 includePlannedSavings={includePlannedSavings}
-                onSalaryChange={setSalary}
-                onExpensesChange={setExpenses}
-                onExistingEmisChange={setExistingEmis}
+                onSalaryChange={value => {
+                  setSalary(value);
+                  setPlannerBudget(current => ({ ...current, receipts: value + (business ? current.operating : 0) }));
+                }}
+                onExpensesChange={value => {
+                  setExpenses(value);
+                  setPlannerBudget(current => ({ ...current, household: value }));
+                }}
+                onExistingEmisChange={value => {
+                  setExistingEmis(value);
+                  setPlannerBudget(current => ({ ...current, existing: value }));
+                }}
                 onTogglePlannedSavings={setIncludePlannedSavings}
                 showSavings={false}
               />
@@ -468,10 +493,10 @@ export function PocketRealityScreen({
           </motion.div>
 
           <motion.div variants={riseChild(reduceMotion)} className="order-1 min-w-0 lg:order-2 lg:col-start-2 lg:row-start-1">
-            <UsualMonthVerdict result={result} instant={draggingSlider} />
+            <UsualMonthVerdict assessment={assessment} />
           </motion.div>
 
-          <div className="order-3 min-w-0 lg:col-start-2 lg:row-start-2">
+          {salary > 0 && <div className="order-3 min-w-0 lg:col-start-2 lg:row-start-2">
             <motion.div variants={riseChild(reduceMotion)}>
               <Disclosure id="foir-detail" title={foirTitle}>
                 <FoirMeterCard result={result} instant={draggingSlider} />
@@ -518,7 +543,7 @@ export function PocketRealityScreen({
                 />
               </Disclosure>
             </motion.div>
-          </div>
+          </div>}
         </div>
 
         <p data-testid="finance-engine-note" className="mt-8 text-[11px] text-muted-ink">
@@ -526,7 +551,7 @@ export function PocketRealityScreen({
         </p>
       </motion.main>
 
-      {lenderHref && !inputFocused && (
+      {salary > 0 && lenderHref && !inputFocused && (
         <div
           className="fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-5 pt-3.5 sm:hidden"
           style={{ paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}

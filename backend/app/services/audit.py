@@ -276,7 +276,7 @@ def _labelled_value(
         except ValueError:
             continue
         value: int | float = number if "." in raw else int(number)
-        end = label_match.end() + found.end()
+        end = line_end if label.startswith("processing ") else label_match.end() + found.end()
         quote = " ".join(text[label_match.start():end].split())
         return quote, value
     return None, None
@@ -313,16 +313,19 @@ def _deduction_components(
     stamp_quote: str | None,
     other: int | float | None,
     other_quote: str | None,
+    text: str = "",
+    principal: float | None = None,
 ) -> tuple[list[DerivedComponent], int | float]:
     """Fee evidence plus their GST-inclusive sum. Zero rows are evidence too."""
-    from app.services.loan_math import gst_for
+    from app.services.integrity import tax
 
     components: list[DerivedComponent] = []
     if processing is not None:
         components.append(DerivedComponent(field="processing_fee", value=processing, quote=processing_quote))
-        gst = gst_for(int(processing))
+        gst_quote, separate = _labelled_value(text, r"gst on (?:the )?processing fee")
+        gst = tax(processing_quote, processing, principal, separate)[1] / 100
         if gst:
-            components.append(DerivedComponent(field="processing_fee_gst", value=gst, quote=None))
+            components.append(DerivedComponent(field="processing_fee_gst", value=gst, quote=gst_quote))
     if insurance is not None:
         components.append(DerivedComponent(field="bundled_insurance", value=insurance, quote=insurance_quote))
     if stamp is not None:
@@ -330,7 +333,7 @@ def _deduction_components(
     if other is not None:
         components.append(DerivedComponent(field="other_charges", value=other, quote=other_quote))
     total = sum(float(c.value) for c in components if c.value is not None)
-    return components, total
+    return components, round(total, 2)
 
 
 def _deductions_source(
@@ -397,6 +400,30 @@ def _field(
     )
 
 
+def _align_fee_rows(text: str) -> str:
+    """Pair a vertically stacked fee column only when every label has one amount."""
+    lines = text.splitlines()
+    rows = []
+    for i, line in enumerate(lines):
+        if "upfront deductions from disbursal" not in line.lower():
+            continue
+        labels = []
+        for label in lines[i + 1:]:
+            if not label.strip().startswith("•"):
+                break
+            labels.append(label.strip())
+        start = i + 1 + len(labels)
+        amounts = []
+        for value in lines[start:]:
+            if not MONEY.fullmatch(value.strip()):
+                break
+            amounts.append(value.strip())
+        if labels and len(labels) == len(amounts):
+            rows.extend(f"{label} | {value}" for label, value in zip(labels, amounts))
+            break
+    return "\n".join([*rows, text])
+
+
 def _deterministic_fields(
     text: str,
     spans: tuple[TextSpan, ...],
@@ -406,12 +433,13 @@ def _deterministic_fields(
     principal_quote, principal = _labelled_value(text, r"(?:sanctioned amount|loan amount)")
     emi_quote, emi = _labelled_value(text, r"(?:monthly emi|\bemi\b)")
     tenure_quote, tenure = _labelled_value(
-        text, r"(?:tenor|tenure)", re.compile(r"(\d+)\s*months?")
+        text, r"(?:tenor|tenure)", re.compile(r"(\d+)\s*months?", re.I)
     )
-    processing_quote, processing = _labelled_value(text, r"processing fee")
+    text = _align_fee_rows(text)
+    processing_quote, processing = _labelled_value(text, r"processing (?:& admin )?fee")
     insurance_quote, insurance = _labelled_value(text, r"insurance")
     stamp_quote, stamp = _labelled_value(text, r"(?:stamp duty|documentation)")
-    other_quote, other = _labelled_value(text, r"(?:other charges|other fees)")
+    other_quote, other = _labelled_value(text, r"(?:other charges|other fees|technical valuation, legal & cersai charges)")
     rate_quote, advertised = _labelled_value(text, r"(?:rate of interest|interest rate)", PERCENT)
 
     page_count = _page_count_of(spans)
@@ -421,7 +449,7 @@ def _deterministic_fields(
     if any(value is not None for value in (processing, insurance, stamp, other)):
         deduction_components, fee_total = _deduction_components(
             processing, processing_quote, insurance, insurance_quote,
-            stamp, stamp_quote, other, other_quote,
+            stamp, stamp_quote, other, other_quote, text, principal,
         )
         deductions = fee_total
 
@@ -538,6 +566,14 @@ def _reconcile_deductions(
     """
     page_count = _page_count_of(spans)
     proc = fields.processing_fee.value
+    disclosed_quote, disclosed = _labelled_value(text, r"fees and charges\s*\(INR\)")
+    if disclosed is None:
+        disclosed_quote, disclosed = _labelled_value(text, r"total (?:upfront )?(?:deductions|charges|fees)")
+    if disclosed is not None:
+        return fields.model_copy(update={"deductions": fields.deductions.model_copy(update={
+            "value": disclosed, "confidence": "verify",
+            "source": _source(disclosed_quote, None, spans, source_type),
+        })})
     if proc is None:
         return fields  # cannot build the disclosed-fee total
     fee_components, expected_from_fees = _deduction_components(
@@ -549,6 +585,7 @@ def _reconcile_deductions(
         fields.stamp_duty.source.quote if fields.stamp_duty.source else None,
         fields.other_charges.value,
         fields.other_charges.source.quote if fields.other_charges.source else None,
+        text, fields.principal.value,
     )
 
     expected_from_net = None
@@ -567,6 +604,11 @@ def _reconcile_deductions(
                 DerivedComponent(field="net_disbursement", value=net_disb, quote=net_quote),
             ]
 
+    if expected_from_net is not None and expected_from_net >= 0 and abs(expected_from_net - expected_from_fees) >= .011:
+        return fields.model_copy(update={"deductions": fields.deductions.model_copy(update={
+            "value": round(expected_from_net, 2), "confidence": "verify",
+            "source": _deductions_source(expected_from_net, text, net_components, spans, source_type, page_count),
+        })})
     candidates = [c for c in (expected_from_fees, expected_from_net) if c is not None]
     if not candidates:
         return fields  # nothing authoritative to reconcile against
@@ -701,11 +743,11 @@ def finance_from_fields(
         return None
 
     default_survival = SurvivalInput(
-        salary=40_000,
-        expenses=24_000,
-        existing_emis=3_000,
+        salary=0,
+        expenses=0,
+        existing_emis=0,
         new_emi=round_half_up(emi),  # type: ignore[arg-type]
-        planned_savings=4_000,
+        planned_savings=0,
         include_planned_savings=False,
     )
     request = FinanceComputeRequest(
@@ -760,9 +802,11 @@ def run_audit(
 
     page_count = _page_count_of(spans) or (1 if source_type == "redacted_image" else None)
 
+    if extraction and not scrubbing.text.strip():
+        scrubbing = scrub_pii(extraction.text)
     fields = _deterministic_fields(scrubbing.text, spans, source_type)
     checks: list[RuleCheckSchema] = deterministic_checks(scrubbing.text)
-    text_for_flags = extraction.text if extraction else scrubbing.text
+    text_for_flags = scrub_pii(extraction.text).text if extraction else scrubbing.text
     deterministic = deterministic_flags(
         text_for_flags,
         spans,
@@ -831,7 +875,10 @@ def run_audit(
         else "text"
     )
 
+    from app.services.integrity import inspect_offer
+    integrity = inspect_offer(scrubbing.text, fields, spans, _labelled_value, PERCENT)
     response = AuditResponse(
+        integrity=integrity,
         source_label=request.source_label,
         source_type=source_type,
         ingestion_tier=tier,  # type: ignore[arg-type]

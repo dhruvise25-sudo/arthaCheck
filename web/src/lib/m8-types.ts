@@ -143,7 +143,27 @@ export interface FinanceResponse {
   schemes: BackendSchemeRow[] | null;
 }
 
+type Evidence = { page: number | null; snippet: string } | null;
+export interface IntegrityReport {
+  disclosed?: Record<string, number | null>;
+  confirmed?: Record<string, number | null> | null;
+  state: "template" | "partial" | "complete";
+  nominalApr: number | null;
+  findings: Array<{
+    title: string;
+    status: "verified" | "potential_discrepancy" | "insufficient_information" | "not_applicable";
+    disclosed: number | null;
+    computed: number | null;
+    method: string;
+    evidence: Evidence;
+    question: string | null;
+  }>;
+  fees: Array<{ category: string; amount: number; treatment: string; tax: number; evidence: Evidence }>;
+  exits: Record<string, string | null>;
+}
+
 export interface AuditResponse {
+  integrity?: IntegrityReport | null;
   schema_version: string;
   source_label: string;
   source_type: SourceType;

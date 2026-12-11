@@ -1,5 +1,7 @@
 "use client";
 
+import { IntegrityPanel } from "./integrity-report";
+
 import * as React from "react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 import { Check, FileText, Pencil } from "lucide-react";
@@ -149,6 +151,10 @@ export function FieldReviewWorkspace({
     }
   };
 
+  if (audit.integrity?.state === "template") {
+    return <section className="surface-card p-6"><h2 className="font-serif text-3xl">Unfilled KFS Template Detected</h2><p>Upload a completed statement to verify loan amounts and repayment terms.</p></section>;
+  }
+
   return (
     <motion.section
       aria-labelledby="review-heading"
@@ -160,6 +166,7 @@ export function FieldReviewWorkspace({
       initial="initial"
       animate="animate"
     >
+      {audit.integrity && <IntegrityPanel report={audit.integrity} />}
       <div className="border-b border-hairline px-5 py-6 sm:px-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">

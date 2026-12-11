@@ -16,9 +16,10 @@ function render(leftEmi: number, rightEmi: number): string {
 }
 
 describe("kfs diff summary", () => {
-  it("leads with the payback-based verdict, computed from the engines", () => {
+  it("explains different loan sizes and terms", () => {
     const html = render(5_000, 5_800);
-    expect(html).toContain("Loan A is cheaper by");
+    expect(html).toContain("Different amounts or terms");
+    expect(html).toContain("Borrowing cost");
     expect(html).not.toContain("percentage points more");
   });
 
@@ -30,10 +31,10 @@ describe("kfs diff summary", () => {
     expect(badge).toBeLessThan(html.indexOf("Loan B"));
   });
 
-  it("moves the verdict and badge when the cheaper offer swaps sides", () => {
+  it("avoids a universal winner when repayment totals reverse", () => {
     const html = render(9_000, 5_800);
     expect(html.match(/Lower APR/g)?.length).toBe(1);
-    expect(html).toContain("Loan B is cheaper by");
+    expect(html).not.toContain("is cheaper by");
   });
 
   it("states the tie honestly when totals match", () => {

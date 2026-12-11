@@ -77,11 +77,11 @@ export interface SurvivalResult {
 }
 
 export const DEFAULT_SURVIVAL_INPUTS: Required<SurvivalInputs> = {
-  salary: 40_000,
-  expenses: 24_000,
-  existingEmis: 3_000,
+  salary: 0,
+  expenses: 0,
+  existingEmis: 0,
   newEmi: 5_000,
-  plannedSavings: 4_000,
+  plannedSavings: 0,
   includePlannedSavings: false,
   incomeChangePercent: 0,
   unexpectedExpense: 0,

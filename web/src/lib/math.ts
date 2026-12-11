@@ -71,7 +71,7 @@ function isValidNonNegative(value: number): boolean {
   return Number.isFinite(value) && value >= 0;
 }
 
-function presentValueFactor(monthlyRate: number, tenure: number): number {
+export function presentValueFactor(monthlyRate: number, tenure: number): number {
   if (monthlyRate === 0) return tenure;
   const discount = Math.pow(1 + monthlyRate, -tenure);
   return (1 - discount) / monthlyRate;

@@ -15,6 +15,7 @@ import { expandMotion, pressMotion, riseChild } from "@/lib/motion-presets";
 import { SAMPLE_LABEL, SAMPLE_OFFER, SAMPLE_OFFER_B } from "@/lib/sample-offer";
 
 export interface OfferValues {
+  advertisedRate?: number | null;
   principal: number | null;
   emi: number | null;
   tenure: number | null;
@@ -40,6 +41,7 @@ function toInputs(offer: OfferValues) {
 }
 
 function sampleOffer(fixture: {
+  advertisedRate: number;
   principal: number;
   emi: number;
   tenure: number;
@@ -50,7 +52,8 @@ function sampleOffer(fixture: {
     emi: fixture.emi,
     tenure: fixture.tenure,
     deductions: fixture.deductions,
-    foreclosurePenalty: 0,
+    advertisedRate: fixture.advertisedRate,
+    foreclosurePenalty: null,
   };
 }
 
@@ -109,11 +112,11 @@ export function KfsDiffPanel({
       Promise.all([
         computeFinanceApi({
           loan: toApiLoanInputs(toInputs(left)),
-          survival: { salary: 40_000, expenses: 24_000, existing_emis: 0, new_emi: left.emi ?? 0 },
+          survival: { salary: 0, expenses: 0, existing_emis: 0, new_emi: left.emi ?? 0 },
         }),
         computeFinanceApi({
           loan: toApiLoanInputs(toInputs(right)),
-          survival: { salary: 40_000, expenses: 24_000, existing_emis: 0, new_emi: right.emi ?? 0 },
+          survival: { salary: 0, expenses: 0, existing_emis: 0, new_emi: right.emi ?? 0 },
         }),
       ])
         .then(([a, b]) => {
@@ -145,14 +148,16 @@ export function KfsDiffPanel({
   return (
     <div className="relative space-y-0">
       <motion.div variants={riseChild(reduceMotion)} initial="initial" animate="animate">
-        <KfsDiffSummary
+        {[left, right].every(offer => offer.principal && offer.emi && offer.tenure && offer.deductions != null && offer.deductions < offer.principal) ? <KfsDiffSummary
+          rates={[left.advertisedRate, right.advertisedRate]}
+          exits={[left.foreclosurePenalty, right.foreclosurePenalty]}
           left={leftResult}
           right={rightResult}
           leftLabel="Loan A"
           rightLabel="Loan B"
-          leftTagline={leftTagline}
-          rightTagline={rightTagline}
-        />
+          leftTagline={edited.left ? leftTagline : SAMPLE_LABEL}
+          rightTagline={edited.right ? rightTagline : SAMPLE_LABEL}
+        /> : <p role="status">Enter both loan amounts, EMIs, tenures and upfront deductions. Enter zero for confirmed fee-free offers.</p>}
       </motion.div>
 
       <div className="mt-6 hidden items-center gap-5 sm:flex">
@@ -360,6 +365,9 @@ function OfferEditor({
           >
             <div className="border-t border-divider p-5 sm:p-6">
               <div className="grid gap-x-4 gap-y-5 sm:grid-cols-2">
+                <label>Advertised rate (%)
+                  <input className="block min-h-12 w-full rounded-xl border border-hairline px-3" type="number" min={0} max={100} step="0.01" value={offer.advertisedRate ?? ""} onChange={event => update("advertisedRate", event.target.value && event.target.validity.valid ? event.target.valueAsNumber : null)} />
+                </label>
                 <MoneyInput
                   id={`${id}-principal`}
                   label="Loan amount"

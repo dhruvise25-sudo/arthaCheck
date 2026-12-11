@@ -7,6 +7,10 @@ import re
 from dataclasses import dataclass
 
 PATTERNS = (
+    ("Email", re.compile(r"[\w.+-]+@[\w.-]+\.[a-z]{2,}", re.I)),
+    ("Address", re.compile(r"\b(?:(?:residential|home|postal|permanent|correspondence)\s+)?address\s*[:=-][^\r\n]+", re.I)),
+    ("Identifier", re.compile(r"\b(?:customer|proposal|application|client)[ \t]*(?:id|number|no\.?|#|code)[ \t]*[:=#-]?[ \t]*[\w/-]+", re.I)),
+
     ("PAN", re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")),
     ("Aadhaar", re.compile(r"\b\d{4}[-\s]?\d{4}[-\s]?\d{4}\b")),
     ("Phone", re.compile(r"(?:\+91[-\s]?)?(?:\b0)?\b[6-9]\d{4}[-\s]?\d{5}\b")),
@@ -14,6 +18,10 @@ PATTERNS = (
     ("Name", re.compile(r"(?:name\s*[:=]\s*)([A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,3})", re.IGNORECASE)),
 )
 MASKS = {
+    "Email": "[redacted]",
+    "Address": "[redacted]",
+    "Identifier": "[redacted]",
+
     "PAN": "PAN-XXXXX",
     "Aadhaar": "AADHAAR-XXXX",
     "Phone": "PHONE-XXXXXX",

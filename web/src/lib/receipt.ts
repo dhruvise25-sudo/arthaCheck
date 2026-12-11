@@ -2,7 +2,7 @@
  * Loan Truth Receipt helpers.
  *
  * - Every value comes from the user's entries. No extraction is simulated.
- * - GST is 18% of the processing fee only, rounded to whole rupees.
+ * - Add tax only when explicitly identified as extra.
  * - The entered "Upfront deductions" total is authoritative. Itemised amounts
  *   describe it; any remainder is shown as unnamed rather than guessed.
  * - Itemisation never gates the headline math. Only principal, EMI and tenure
@@ -14,6 +14,7 @@ import { calculateLoan, type LoanResult } from "./math";
 export const GST_RATE = 0.18;
 
 export interface DeductionBreakdown {
+  additionalGst?: number;
   processingFee: number;
   bundledInsurance: number;
   stampDuty: number;
@@ -27,7 +28,7 @@ export const EMPTY_BREAKDOWN: DeductionBreakdown = {
   other: 0,
 };
 
-export type DeductionKey = keyof DeductionBreakdown;
+export type DeductionKey = Exclude<keyof DeductionBreakdown, "additionalGst">;
 
 export interface DeductionRow {
   key: DeductionKey | "gst" | "unspecified";
@@ -40,19 +41,19 @@ export function gstFor(processingFee: number): number {
   return Math.round(processingFee * GST_RATE);
 }
 
-/** GST is derived, never entered; the remainder of the total is unnamed. */
+/** Only separately established GST is added; the remainder of the total is unnamed. */
 export function buildDeductionRows(
   breakdown: DeductionBreakdown,
   totalDeductions: number,
 ): { rows: DeductionRow[]; specified: number; unspecified: number; overflow: number } {
-  const gst = gstFor(breakdown.processingFee);
+  const gst = breakdown.additionalGst ?? 0;
   const specified =
     breakdown.processingFee + gst + breakdown.bundledInsurance + breakdown.stampDuty + breakdown.other;
   const overflow = Math.max(0, specified - totalDeductions);
   const unspecified = Math.max(0, totalDeductions - specified);
   const rows: DeductionRow[] = [
     { key: "processingFee", label: "Processing fee", amount: breakdown.processingFee },
-    { key: "gst", label: "GST (18% of processing fee)", amount: gst },
+    { key: "gst", label: "Additional GST", amount: gst },
     { key: "bundledInsurance", label: "Bundled insurance", amount: breakdown.bundledInsurance },
     { key: "stampDuty", label: "Stamp duty / documentation", amount: breakdown.stampDuty },
     { key: "other", label: "Other charges", amount: breakdown.other },

@@ -199,6 +199,7 @@ class AuditRequest(StrictModel):
 
 
 class AuditResponse(StrictModel):
+    integrity: dict | None = None
     model_config = ConfigDict(extra="ignore", strict=True)
     schema_version: StrictStr = "m8-audit-1.0"
     source_label: StrictStr

@@ -186,7 +186,7 @@ export function CheckCostScreen({ id }: { id: string }) {
           tenure: inputs.tenure,
           deductions: inputs.deductions,
         },
-        survival: { salary: 40000, expenses: 24000, existing_emis: 0, new_emi: inputs.emi },
+        survival: { salary: 0, expenses: 0, existing_emis: 0, new_emi: inputs.emi },
       })
         .then((response) => {
           if (active) setRemoteLoan({ key, value: toLoanResult(response.loan) });
